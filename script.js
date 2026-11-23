@@ -90,6 +90,67 @@ function initPetals() {
   }, 1000);
 }
 
+// ==================== 頁面捲動鎖定（側邊選單與燈箱共用） ====================
+//
+// 原本兩邊都只設 document.body.style.overflow = 'hidden'，實測根本沒有鎖住：
+// style.css 的 html 帶著 overflow-x: hidden，整個視窗的捲動容器因此落在
+// 根元素上，body 的 overflow 只管 body 自己那個框，而 body 的高度是 auto、
+// 本來就沒有可捲的溢出，等於什麼都沒做。
+// 症狀：浮層開著時手指縮放或拖曳會把背景整頁捲走，關掉之後位置也跑掉了。
+//
+// 所以 overflow 要設在 html。另外還要把 body 變成 fixed ——
+// iOS Safari 的觸控捲動是原生手勢，單靠 overflow: hidden 攔不住它。
+// 代價是得自己記住捲動位置，關閉時還原。
+let lockedScrollY    = 0;
+let pageScrollLocked = false;
+
+// 回傳捲軸寬度，給呼叫端補償那些 position: fixed 的按鈕。
+// 刻意由這裡回傳而不是讓呼叫端自己量：鎖定之後捲軸就消失了，
+// 那時候再量 clientWidth 只會得到 0。
+function lockPageScroll() {
+  if (pageScrollLocked) return 0;   // 重複鎖定會把記住的位置覆蓋成 0
+
+  const sbw = window.innerWidth - document.documentElement.clientWidth;
+
+  pageScrollLocked = true;
+  lockedScrollY = window.scrollY || document.documentElement.scrollTop || 0;
+
+  document.documentElement.style.overflow = 'hidden';
+
+  const b = document.body;
+  // 捲軸消失會讓版面向右跳，補上同寬的 padding（手機沒有捲軸，sbw 是 0）
+  b.style.paddingRight = sbw + 'px';
+  // top 補上原本的捲動量，畫面上的位置才不會跳動
+  b.style.position = 'fixed';
+  b.style.top      = -lockedScrollY + 'px';
+  b.style.left     = '0';
+  b.style.right    = '0';
+
+  return sbw;
+}
+
+function unlockPageScroll() {
+  if (!pageScrollLocked) return;
+  pageScrollLocked = false;
+
+  const b = document.body;
+  b.style.paddingRight = '';
+  b.style.position     = '';
+  b.style.top          = '';
+  b.style.left         = '';
+  b.style.right        = '';
+  document.documentElement.style.overflow = '';
+
+  // 還原捲動位置。必須暫時關掉 html 的 scroll-behavior: smooth，
+  // 否則這一下會變成一段看得見的平滑捲動動畫，而距離可能有好幾千 px。
+  const root = document.documentElement;
+  const prev = root.style.scrollBehavior;
+  root.style.scrollBehavior = 'auto';
+  window.scrollTo(0, lockedScrollY);
+  root.style.scrollBehavior = prev;
+}
+
+
 // ==================== 側邊選單 ====================
 function toggleMenu() {
   const sidebar = document.getElementById('sidebar');
@@ -99,11 +160,9 @@ function toggleMenu() {
   const isOpening = !sidebar.classList.contains('active');
 
   if (isOpening) {
-    // 🔒 開啟選單前先鎖定頁面寬度
-    const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
-    document.body.style.paddingRight = scrollbarWidth + 'px';
-    document.body.style.overflow = 'hidden';
-    
+    // 🔒 開啟選單前先鎖住整頁捲動（細節見「頁面捲動鎖定」那一節）
+    const scrollbarWidth = lockPageScroll();
+
     // 同時鎖定固定定位元素,避免它們偏移
     menuToggle.style.marginRight = scrollbarWidth + 'px';
     const musicToggle = document.querySelector('.music-toggle');
@@ -112,8 +171,7 @@ function toggleMenu() {
     }
   } else {
     // 🔓 關閉選單時恢復
-    document.body.style.paddingRight = '';
-    document.body.style.overflow = '';
+    unlockPageScroll();
     menuToggle.style.marginRight = '';
     const musicToggle = document.querySelector('.music-toggle');
     if (musicToggle) {
@@ -999,13 +1057,11 @@ window.addEventListener('resize', function () {
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(function () {
     if (window.innerWidth > 768) {
+      // 直接走 toggleMenu 的關閉路徑，不要自己再拆一份：
+      // 原本這裡只清 body 的 overflow，paddingRight 與兩顆按鈕的 marginRight
+      // 都沒清掉，視窗放大時會留下沒還原的行內樣式。
       const sidebar = document.getElementById('sidebar');
-      const overlay = document.getElementById('overlay');
-      if (sidebar && sidebar.classList.contains('active')) {
-        sidebar.classList.remove('active');
-        if (overlay) overlay.classList.remove('active');
-        document.body.style.overflow = 'auto';
-      }
+      if (sidebar && sidebar.classList.contains('active')) toggleMenu();
     }
     AOS.refresh();
   }, 250);
@@ -1064,11 +1120,20 @@ const SWIPE_MIN_PX = 60;    // 水平位移至少要這麼多才算滑動
 const SWIPE_MAX_MS = 600;   // 超過這個時間就不是滑動，是慢慢拖
 const SWIPE_RATIO  = 1.5;   // 水平位移要是垂直位移的這麼多倍，才算「夠水平」
 
-// 使用者是否放大了頁面。放大之後拖曳的意圖是平移照片，不是換頁。
+// 偵測到縮放跡象之後，這段時間內一律不判定滑動。
+// 為什麼需要一個「時間窗」而不是只看當下有幾隻手指：見 initLightbox 裡的說明。
+const PINCH_GUARD_MS = 500;
+
+// 目前的頁面縮放倍率。
 // visualViewport 在 iOS Safari 上會隨雙指縮放更新，是最可靠的判斷依據。
-function isPageZoomed() {
+function pageScale() {
   const vv = window.visualViewport;
-  return !!vv && vv.scale > 1.05;   // 留一點餘裕，避免浮點誤差誤判
+  return vv ? vv.scale : 1;
+}
+
+// 使用者是否放大了頁面。放大之後拖曳的意圖是平移照片，不是換頁。
+function isPageZoomed() {
+  return pageScale() > 1.05;   // 留一點餘裕，避免浮點誤差誤判
 }
 
 // 燈箱狀態
@@ -1856,34 +1921,62 @@ function initLightbox() {
   //   4. 頁面放大之後，使用者的拖曳意圖是平移照片，不是換頁。
   //
   // 作法：只有「全程單指、夠快、夠水平、且頁面未放大」才算滑動。
-  // 一旦出現第二指就讓這一輪手勢作廢，直到所有手指離開才重新開始。
+  //
+  // 第二輪修正（使用者回報「兩指縮放速度較快時還是會換頁」）：
+  // 只看事件當下的 e.touches.length 擋不住快速捏放，因為瀏覽器在那種情況下
+  // 送出的事件序列本身就不像「兩指同時在螢幕上」：
+  //
+  //   - 系統接手縮放之後就不再送 touchmove，可能只剩頭尾兩個事件；
+  //   - 常見的是先對第一指送 touchcancel，第二指落下時 touches.length 又是 1，
+  //     於是那一指被當成一次全新的單指手勢 —— 而它在捏放途中的位移又快又水平，
+  //     四道門檻全部通得過。
+  //   - 捏放結束在 scale≈1 時（例如把照片縮回原尺寸），isPageZoomed() 也攔不住。
+  //
+  // 所以改成用時間把整段手勢圈起來：只要出現任何縮放跡象就把「禁止判定」的
+  // 時間往後推 PINCH_GUARD_MS，手指離開螢幕也不立刻解除。
+  // 代價是縮放結束後約半秒內滑動不會換頁，比誤觸換頁好得多。
   let swipeStartX = 0;
   let swipeStartY = 0;
   let swipeStartT = 0;
   let swipeValid  = false;
+  let pinchGuardUntil = 0;
+
+  function guardPinch() {
+    pinchGuardUntil = Date.now() + PINCH_GUARD_MS;
+    swipeValid = false;
+  }
+
+  function pinchGuardActive() {
+    return Date.now() < pinchGuardUntil;
+  }
 
   lb.addEventListener('touchstart', function (e) {
     if (e.touches.length > 1) {      // 第二指落下 -> 這是縮放，不是滑動
-      swipeValid = false;
+      guardPinch();
       return;
     }
     swipeStartX = e.touches[0].clientX;
     swipeStartY = e.touches[0].clientY;
     swipeStartT = Date.now();
-    swipeValid  = !isPageZoomed();
+    swipeValid  = !isPageZoomed() && !pinchGuardActive();
   }, { passive: true });
 
   lb.addEventListener('touchmove', function (e) {
-    if (e.touches.length > 1) swipeValid = false;   // 中途才加入第二指也要作廢
+    if (e.touches.length > 1) guardPinch();   // 中途才加入第二指也要作廢
   }, { passive: true });
 
   lb.addEventListener('touchend', function (e) {
     // 還有手指留在螢幕上，表示多指手勢仍在進行中，不判定
     if (e.touches.length > 0) {
-      swipeValid = false;
+      guardPinch();
       return;
     }
-    if (!swipeValid) return;
+    // 兩指同時離開螢幕時 changedTouches 會有兩筆，那也是縮放
+    if (e.changedTouches.length > 1) {
+      guardPinch();
+      return;
+    }
+    if (!swipeValid || pinchGuardActive()) return;
     swipeValid = false;
 
     if (isPageZoomed()) return;      // 放大狀態下讓使用者平移，不換頁
@@ -1899,7 +1992,31 @@ function initLightbox() {
     stepLightbox(dx > 0 ? -1 : 1);
   }, { passive: true });
 
-  lb.addEventListener('touchcancel', function () { swipeValid = false; }, { passive: true });
+  lb.addEventListener('touchcancel', guardPinch, { passive: true });
+
+  // iOS Safari 的雙指手勢事件（WebKit 專屬）。雙指縮放／旋轉一定會發，
+  // 是最直接的縮放訊號，連 touch 事件序列錯亂的情況也照樣會發。
+  // 綁在 document 而不是 lb：這些事件派送到手勢中心點下的元素，
+  // 快速捏放時中心點可能落在燈箱控制列之外。
+  // 其他瀏覽器永遠不會發這些事件，所以沒有副作用。
+  // 一律 passive，只讀不攔 —— 攔了就會停掉原生的雙指縮放。
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (type) {
+    document.addEventListener(type, guardPinch, { passive: true });
+  });
+
+  // 縮放倍率一有變化就當成縮放手勢。
+  // 只比對 scale，不看 resize 本身 —— visualViewport 的 resize 也會因為
+  // 網址列收合而觸發，那種情況下正常捲動會被誤判成縮放。
+  if (window.visualViewport) {
+    let lastScale = pageScale();
+    window.visualViewport.addEventListener('resize', function () {
+      const s = pageScale();
+      if (Math.abs(s - lastScale) > 0.01) {
+        lastScale = s;
+        guardPinch();
+      }
+    });
+  }
 
   // 把所有原生手勢都交還給瀏覽器：雙指縮放、放大後平移、雙擊放大。
   //
@@ -1922,10 +2039,7 @@ function openLightbox(gi, idx) {
   lbIndex = idx;
   lbOpen = true;
 
-  // 鎖住頁面捲動，並補上捲軸寬度避免版面位移（與 toggleMenu 相同做法）
-  const sbw = window.innerWidth - document.documentElement.clientWidth;
-  document.body.style.paddingRight = sbw + 'px';
-  document.body.style.overflow = 'hidden';
+  lockPageScroll();
 
   lb.hidden = false;
   requestAnimationFrame(function () { lb.classList.add('show'); });
@@ -1942,8 +2056,7 @@ function closeLightbox() {
 
   lbOpen = false;
   lb.classList.remove('show');
-  document.body.style.paddingRight = '';
-  document.body.style.overflow = '';
+  unlockPageScroll();
 
   setTimeout(function () {
     // 這 250 毫秒內又重開了燈箱，就什麼都別動
