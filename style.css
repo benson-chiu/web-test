@@ -3219,8 +3219,13 @@ footer {
 .tb-news-scroll {
     max-height: 420px;
     overflow-y: auto;
-    /* 捲到頂/底時不要連帶捲動整個頁面 */
-    overscroll-behavior: contain;
+    /* 這裡刻意不設 overscroll-behavior: contain。
+       原本設了 contain，公告捲到底之後整頁就不動了，
+       有賓客因此以為佈告欄的底就是整個網頁的底（Android 與 iOS 16+ 都會，
+       因為 Safari 16 起也支援這個屬性）。
+       contain 只適合蓋滿畫面的浮層（燈箱、.tb-save-hint）—— 那種情境下
+       後面的頁面本來就不該動；這一塊是夾在頁面流裡的小框，
+       捲到邊界後接續捲動整頁才是使用者預期。 */
     /* Firefox 捲軸 */
     scrollbar-width: thin;
     scrollbar-color: rgba(187, 142, 255, 0.65) rgba(197, 164, 248, 0.16);
