@@ -39,7 +39,7 @@
       justify-content: center;
     }
   </style>
-  <link rel="stylesheet" href="style.css?v=20261028-23" />
+  <link rel="stylesheet" href="style.css?v=20261028-24" />
   <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet" />
   <!-- 引入 Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -97,13 +97,13 @@
       <span class="icon noto-emoji">🎬</span>
       <span>婚禮影片</span>
     </a>
-    <a href="#gallery" onclick="toggleMenu()">
-      <span class="icon noto-emoji">📷</span>
-      <span>婚禮相片</span>
-    </a>
     <a href="#recording" onclick="toggleMenu()">
       <span class="icon noto-emoji">🎥</span>
       <span>婚禮錄影</span>
+    </a>
+    <a href="#gallery" onclick="toggleMenu()">
+      <span class="icon noto-emoji">📷</span>
+      <span>婚禮相片</span>
     </a>
   </div>
 </nav>
@@ -170,6 +170,21 @@
         <div class="tb-news-scroll" tabindex="0" role="region" aria-label="最新消息列表，可捲動">
 
           <article class="tb-news-item is-new">
+            <div class="tb-news-meta">
+              <time class="tb-news-date" datetime="2026-12-30">2026.12.30</time>
+              <span class="tb-news-tag tag-preview">預告</span>
+            </div>
+            <h3 class="tb-news-heading">婚禮錄影預計在明天上線</h3>
+            <p class="tb-news-text">
+              各位好久不見~<br>
+              時隔兩個月終於收到<br>
+              我們婚錄老師製作的兩場婚禮MV<br>
+              預計在2026年的最後一天正式發布<br>
+              請大家敬請期待 (*´∀`)~♥
+            </p>
+          </article>
+
+          <article class="tb-news-item">
             <div class="tb-news-meta">
               <time class="tb-news-date" datetime="2026-11-16">2026.11.16</time>
               <span class="tb-news-tag tag-notice">公告</span>
@@ -383,23 +398,6 @@
   </div>
 </section>
 
-<!-- 相片區 -->
-<section id="gallery" class="tb-gallery-section">
-  <div class="container">
-    <div class="section-header" data-aos="fade-up">
-      <span class="corner-tl-deco">✦</span>
-      <span class="corner-tr-deco">✦</span>
-      <span class="corner-bl-deco">✦</span>
-      <span class="corner-br-deco">✦</span>
-      <h2 class="section-title">Photo Album</h2>
-      <p class="section-subtitle">婚禮相片</p>
-    </div>
-
-    <!-- 分組與縮圖網格由 script.js 依 photos.js 的內容動態產生 -->
-    <div class="tb-gallery-groups" id="galleryGroups"></div>
-  </div>
-</section>
-
 <!-- 婚禮錄影區 -->
 <section id="recording" class="tb-video-section">
   <div class="container">
@@ -413,59 +411,46 @@
     </div>
 
     <div class="tb-video-list">
-
-      <!--
-        ▼ 影片上線後，把每張卡的兩處 PENDING 換成實際的 YouTube 影片 ID：
-            1. data-youtube-id="PENDING"
-            2. img 的 src="https://i.ytimg.com/vi/PENDING/maxresdefault.jpg"
-        換完重新載入就會變成可點擊播放的封面卡，不需要改 JS 或 CSS。
-        在那之前會顯示「影片準備中」，不會出現破圖。
-      -->
       <div class="tb-video-card" data-aos="fade-up" data-aos-duration="1000">
         <div class="tb-video-card-inner">
-          <h3 class="tb-video-title">東港婚宴</h3>
-          <button
-            class="tb-video-embed tb-video-poster tb-video-facade"
-            type="button"
-            data-youtube-id="PENDING"
-            data-video-title="東港婚宴 婚禮錄影"
-            aria-label="播放影片：東港婚宴 婚禮錄影"
+          <h3 class="tb-video-title">東港&amp;台南婚禮</h3>
+          <a
+            class="tb-video-embed tb-video-poster tb-video-link"
+            href="https://www.youtube.com/watch?v=qaBDXy21bG0"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="在 YouTube 上觀看：婚禮錄影（會開啟新視窗）"
           >
             <img
-              class="tb-facade-thumb"
-              src="https://i.ytimg.com/vi/PENDING/maxresdefault.jpg"
+              class="tb-facade-thumb is-pillarboxed"
+              src="https://i.ytimg.com/vi/qaBDXy21bG0/maxresdefault.jpg"
               alt=""
               loading="lazy"
               decoding="async"
             />
             <span class="tb-facade-play" aria-hidden="true"></span>
-          </button>
-        </div>
-      </div>
-
-      <div class="tb-video-card" data-aos="fade-up" data-aos-duration="1000" data-aos-delay="100">
-        <div class="tb-video-card-inner">
-          <h3 class="tb-video-title">台南歸寧宴</h3>
-          <button
-            class="tb-video-embed tb-video-poster tb-video-facade"
-            type="button"
-            data-youtube-id="PENDING"
-            data-video-title="台南歸寧宴 婚禮錄影"
-            aria-label="播放影片：台南歸寧宴 婚禮錄影"
-          >
-            <img
-              class="tb-facade-thumb"
-              src="https://i.ytimg.com/vi/PENDING/maxresdefault.jpg"
-              alt=""
-              loading="lazy"
-              decoding="async"
-            />
-            <span class="tb-facade-play" aria-hidden="true"></span>
-          </button>
+            <span class="tb-facade-note">在 YouTube 上觀看</span>
+          </a>
         </div>
       </div>
 
     </div>
+  </div>
+</section>
+
+<section id="gallery" class="tb-gallery-section">
+  <div class="container">
+    <div class="section-header" data-aos="fade-up">
+      <span class="corner-tl-deco">✦</span>
+      <span class="corner-tr-deco">✦</span>
+      <span class="corner-bl-deco">✦</span>
+      <span class="corner-br-deco">✦</span>
+      <h2 class="section-title">Photo Album</h2>
+      <p class="section-subtitle">婚禮相片</p>
+    </div>
+
+    <!-- 分組與縮圖網格由 script.js 依 photos.js 的內容動態產生 -->
+    <div class="tb-gallery-groups" id="galleryGroups"></div>
   </div>
 </section>
 
@@ -533,6 +518,6 @@
 <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
 <!-- 相片清單：必須在 script.js 之前載入 -->
 <script src="photos.js"></script>
-<script src="script.js?v=20261028-23"></script>
+<script src="script.js?v=20261028-24"></script>
 </body>
 </html>

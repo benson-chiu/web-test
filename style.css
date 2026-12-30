@@ -3055,6 +3055,14 @@ footer {
     border-radius: inherit;
 }
 
+.tb-facade-thumb.is-pillarboxed {
+    position: absolute;
+    top: -10%;
+    left: -10%;
+    width: 120%;
+    height: 120%;
+}
+
 /* 壓一層極淡的暗角，讓中央播放鈕更清楚 */
 .tb-video-poster::after {
     content: '';
